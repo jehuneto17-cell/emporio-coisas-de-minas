@@ -8,6 +8,7 @@ import { getAllCategories, getSimilarProducts, getReviews, getUserReview, hasUse
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
+import { otimizar } from '../services/cloudinary';
 
 const DEFAULT_WEIGHTS = ['200g', '400g', '600g', '1kg'];
 
@@ -118,7 +119,7 @@ export default function ProductDetailScreen({ navigation, route }) {
         <LinearGradient colors={heroColors} style={styles.heroImg}>
           {heroImage && (
             <Image
-              source={{ uri: heroImage }}
+              source={{ uri: otimizar(heroImage, 1000) }}
               style={StyleSheet.absoluteFillObject}
               resizeMode="cover"
             />
@@ -351,7 +352,7 @@ export default function ProductDetailScreen({ navigation, route }) {
                       activeOpacity={0.85}
                     >
                       <LinearGradient colors={p.colors ?? ['#e0c090', '#a07030']} style={styles.similarImg}>
-                        {img && <Image source={{ uri: img }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />}
+                        {img && <Image source={{ uri: otimizar(img, 400) }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />}
                       </LinearGradient>
                       <View style={{ padding: 10 }}>
                         <Text style={styles.similarName} numberOfLines={2}>{p.name}</Text>

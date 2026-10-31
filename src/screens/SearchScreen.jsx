@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, fmt, isEsgotado } from '../theme';
 import { getProducts, getCategories } from '../services/firestore';
+import { otimizar } from '../services/cloudinary';
 
 const HISTORY_KEY = 'search_history';
 
@@ -136,7 +137,7 @@ export default function SearchScreen({ navigation }) {
                 <View style={styles.resultImg}>
                   {(p.images?.[0] || p.imageUrl) ? (
                     <Image
-                      source={{ uri: p.images?.[0] || p.imageUrl }}
+                      source={{ uri: otimizar(p.images?.[0] || p.imageUrl, 200) }}
                       style={{ width: '100%', height: '100%', borderRadius: 10 }}
                       resizeMode="cover"
                     />

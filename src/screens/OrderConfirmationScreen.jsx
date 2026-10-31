@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, fmt } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { getOrder } from '../services/firestore';
+import { otimizar } from '../services/cloudinary';
 
 // Dados de fallback exibidos para visitantes ou quando o pedido não carrega.
 const ITEMS_MOCK = [
@@ -136,7 +137,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
                     <LinearGradient colors={colors} style={styles.itemImg}>
                       {((it.images && it.images[0]) || it.imageUrl) ? (
                         <Image
-                          source={{ uri: (it.images && it.images[0]) || it.imageUrl }}
+                          source={{ uri: otimizar((it.images && it.images[0]) || it.imageUrl, 200) }}
                           style={StyleSheet.absoluteFillObject}
                           resizeMode="cover"
                         />

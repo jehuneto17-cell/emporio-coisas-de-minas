@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, fmt } from '../theme';
 import { useCart } from '../context/CartContext';
+import { otimizar } from '../services/cloudinary';
 
 export default function CartScreen({ navigation }) {
   const {
@@ -55,7 +56,7 @@ export default function CartScreen({ navigation }) {
                 <LinearGradient colors={it.colors ?? ['#e0c090', '#a07030']} style={styles.itemImg}>
                   {((it.images && it.images[0]) || it.imageUrl) ? (
                     <Image
-                      source={{ uri: (it.images && it.images[0]) || it.imageUrl }}
+                      source={{ uri: otimizar((it.images && it.images[0]) || it.imageUrl, 200) }}
                       style={StyleSheet.absoluteFillObject}
                       resizeMode="cover"
                     />

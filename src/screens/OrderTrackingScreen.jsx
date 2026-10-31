@@ -9,6 +9,7 @@ import * as Clipboard from 'expo-clipboard';
 import { C, fmt } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { getOrder, getPedidoAdmin } from '../services/firestore';
+import { otimizar } from '../services/cloudinary';
 
 function formatDate(ts) {
   if (!ts) return '—';
@@ -209,7 +210,7 @@ export default function OrderTrackingScreen({ navigation, route }) {
               return (
                 <View key={i} style={[styles.productRow, i < items.length - 1 && styles.productRowBorder]}>
                   {img ? (
-                    <Image source={{ uri: img }} style={styles.productImg} resizeMode="cover" />
+                    <Image source={{ uri: otimizar(img, 200) }} style={styles.productImg} resizeMode="cover" />
                   ) : (
                     <View style={[styles.productImg, { backgroundColor: C.chip, alignItems: 'center', justifyContent: 'center' }]}>
                       <Ionicons name="cube-outline" size={20} color={C.muted} />

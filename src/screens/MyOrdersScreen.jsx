@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { C, fmt } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { getUserOrders } from '../services/firestore';
+import { otimizar } from '../services/cloudinary';
 
 const FILTERS = [
   { key: 'todos',      label: 'Todos' },
@@ -152,7 +153,7 @@ export default function MyOrdersScreen({ navigation }) {
         {productImages.length > 0 && (
           <View style={styles.productImagesRow}>
             {productImages.map((img, i) => (
-              <Image key={i} source={{ uri: img }} style={styles.productThumb} resizeMode="cover" />
+              <Image key={i} source={{ uri: otimizar(img, 200) }} style={styles.productThumb} resizeMode="cover" />
             ))}
             {itemCount > 3 && (
               <View style={styles.productThumbMore}>

@@ -20,6 +20,7 @@ import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
 import { getUnreadCount } from './NotificationsPanel';
+import { otimizar } from '../services/cloudinary';
 
 const { width: SW } = Dimensions.get('window');
 const CARD_W        = 168;
@@ -59,7 +60,7 @@ function ProductCard({ product, onAddCart, onToggleFav, isFav, onPress, style })
       {/* Image / gradient fallback */}
       <View style={productCardStyles.imgWrap}>
         {img ? (
-          <Image source={{ uri: img }} style={productCardStyles.img} resizeMode="cover" />
+          <Image source={{ uri: otimizar(img, 500) }} style={productCardStyles.img} resizeMode="cover" />
         ) : (
           <LinearGradient
             colors={[C.brown, C.terra]}
@@ -179,7 +180,7 @@ function ProductGridCard({ product, onAddCart, onToggleFav, isFav, onPress }) {
     <TouchableOpacity activeOpacity={0.9} onPress={() => onPress(product)} style={[gridCardStyles.card, { width: GRID_W }]}>
       <View style={gridCardStyles.imgWrap}>
         {img ? (
-          <Image source={{ uri: img }} style={gridCardStyles.img} resizeMode="cover" />
+          <Image source={{ uri: otimizar(img, 500) }} style={gridCardStyles.img} resizeMode="cover" />
         ) : (
           <LinearGradient colors={[C.brown, C.terra]} style={gridCardStyles.img} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
         )}
@@ -305,7 +306,7 @@ function BannerCarousel({ banners, onPress }) {
               {b.subtitle && <Text style={bannerStyles.subtitle}>{b.subtitle}</Text>}
               {b.imageUrl && (
                 <Image
-                  source={{ uri: b.imageUrl }}
+                  source={{ uri: otimizar(b.imageUrl, 800) }}
                   style={bannerStyles.img}
                   resizeMode="cover"
                 />

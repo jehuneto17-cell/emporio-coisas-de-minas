@@ -50,3 +50,14 @@ export async function uploadComprovante(fileUri, fileName, mimeType) {
   const data = await res.json();
   return data.secure_url;
 }
+
+// Pede ao Cloudinary uma cópia menor (WebP/AVIF automático) em vez do original, que chega a vários MB.
+// O original e a URL gravada no banco não mudam. URL que não for do Cloudinary passa direto.
+// `largura` em px físicos (≈ 2× o tamanho na tela).
+export function otimizar(url, largura = 400) {
+  if (!url) return url;
+  return url.replace(
+    /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?=v\d+\/)/,
+    `$1w_${largura},c_limit,f_auto,q_auto/`
+  );
+}

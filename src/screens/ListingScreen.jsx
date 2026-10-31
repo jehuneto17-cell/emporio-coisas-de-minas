@@ -10,6 +10,7 @@ import { C, fmt, isEsgotado } from '../theme';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { getProducts, getProductsByCategory } from '../services/firestore';
+import { otimizar } from '../services/cloudinary';
 
 const FILTERS = [
   { key: 'todos', label: 'Todos' },
@@ -67,7 +68,7 @@ export default function ListingScreen({ navigation, route }) {
         activeOpacity={0.9}
       >
         <LinearGradient colors={p.colors ?? ['#e0c090', '#a07030']} style={styles.cardImg}>
-          {img && <Image source={{ uri: img }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />}
+          {img && <Image source={{ uri: otimizar(img, 500) }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />}
           {p.sale && !esgotado ? (
             <View style={styles.saleBadge}>
               <Text style={styles.saleBadgeText}>−{p.sale}%</Text>

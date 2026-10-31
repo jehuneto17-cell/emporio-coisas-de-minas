@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, fmt, isEsgotado } from '../theme';
 import { useFavorites } from '../context/FavoritesContext';
 import { useCart } from '../context/CartContext';
+import { otimizar } from '../services/cloudinary';
 
 export default function FavoritesScreen({ navigation }) {
   const { favorites, removeFavorite } = useFavorites();
@@ -41,7 +42,7 @@ export default function FavoritesScreen({ navigation }) {
               <LinearGradient colors={p.colors ?? ['#e0c090', '#a07030']} style={styles.cardImg}>
                 {((p.images && p.images[0]) || p.imageUrl) ? (
                   <Image
-                    source={{ uri: (p.images && p.images[0]) || p.imageUrl }}
+                    source={{ uri: otimizar((p.images && p.images[0]) || p.imageUrl, 400) }}
                     style={StyleSheet.absoluteFillObject}
                     resizeMode="cover"
                   />
