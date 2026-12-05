@@ -702,3 +702,20 @@ A API key do Firebase no `firebase.js` é pública (client-side) — isso é nor
 
 ### 🇧🇷 Regra #15 — Idioma
 Textos da UI em **português brasileiro**. Comentários de código em PT-BR ou EN — siga o estilo do arquivo que estiver editando.
+
+---
+
+## Sessão 2026-12-05 — revisão geral (fábrica)
+
+**Corrigido no código (NÃO commitado, NÃO publicado):**
+- `public/index.html` (antes `web/index.html`, que o Expo SDK 56 ignora): volta a valer a moldura de celular no desktop, o `lang=pt-BR` e — principal — o **SDK do Mercado Pago passa a carregar** (sem ele `window.MercadoPago` era undefined e o cartão nunca funcionava). `APP_W` em `src/theme` (banner da Home e Splash usavam a largura da janela).
+- Cupons: `CartContext` não entendia o formato do admin (`value '15%'`/`'R$ 11,00'`, `type`, `min`, `expires`, `limit/uses`) → todo cupom dava R$ 0. Agora entende percentual, valor fixo, frete grátis, mínimo, validade e limite de usos. `Checkout` zera o frete com cupom de frete grátis.
+- `Alert.alert` não faz nada no react-native-web → `src/utils/alerta.js` (Endereços, Editar Perfil, Privacidade).
+- `upsertClienteAdmin` zerava `orders/spent/tier` do cliente a cada login → agora só atualiza contato se o doc já existe.
+- Cartão: `api/criar-pagamento-cartao.js` agora recalcula o preço mínimo pelos produtos do Firestore (cliente não consegue mais gravar `total` baixo), cobra o total do pedido salvo, impede pagar duas vezes, e quando aprovado marca `Pago` + baixa estoque (transação, `estoqueBaixado`) + conta uso do cupom. Antes o cliente tentava baixar estoque sozinho e as regras negavam.
+- Removidos: `api/criar-pagamento-pix.js` e `api/verificar-pagamento.js` (PagBank sandbox, sem uso, o segundo sem auth), `getTrackingInfo`, `decrementarEstoque`, `savePixData`, `updatePixStatus`.
+- `api/calcular-frete.js` só repassa CEPs/pacote ao Melhor Envio (não é proxy aberto do token).
+- Quantidade no carrinho/produto limitada ao estoque; erro visível quando a avaliação falha; média da avaliação gravada só em `rating/reviewCount`.
+- `firestore.rules` sincronizado com o publicado (a cópia antiga estava desatualizada) + endurecido: pedido tem de ter `uid` do dono, cliente não altera `total`, cliente só mexe em `rating/reviewCount` de produto e só contato em `clientes`.
+
+**Pendente (ação do Jehu):** publicar `firestore.rules` no Console; conferir `PAGBANK_*` não usadas na Vercel; fazer deploy (a Vercel não publica sozinha neste repo, ver deploy manual); testar cartão/cupom com conta real.

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Animated, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, Animated, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { APP_W } from '../theme';
 
-const { width } = Dimensions.get('window');
+const width = APP_W;
 
 export default function SplashScreen({ navigation }) {
   const opacity  = useRef(new Animated.Value(0)).current;

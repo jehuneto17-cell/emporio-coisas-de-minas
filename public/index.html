@@ -33,8 +33,9 @@
       }
 
       #root {
+        display: flex; /* o root do react-native-web precisa de flex para ocupar a altura */
         width: 390px;
-        height: 844px;
+        height: min(844px, 100vh);
         border-radius: 40px;
         overflow: hidden;
         box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
@@ -67,7 +68,7 @@
 
     <link rel="icon" href="/favicon.ico" />
 
-    <script src="https://sdk.mercadopago.com/js/v2"></script>
+    <script src="https://sdk.mercadopago.com/js/v2" defer></script>
   </head>
 
   <body>

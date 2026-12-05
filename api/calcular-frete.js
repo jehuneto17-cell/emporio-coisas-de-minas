@@ -33,7 +33,14 @@ export default async function handler(req, res) {
         Accept: 'application/json',
         'User-Agent': 'EmporioCoisasDeMinas (emporiominas00@gmail.com)',
       },
-      body: JSON.stringify(req.body),
+      // Só repassa o que o cálculo precisa — o token da loja não serve de proxy para o resto da API.
+      body: JSON.stringify({
+        from: { postal_code: String(req.body?.from?.postal_code || '').replace(/\D/g, '') },
+        to: { postal_code: String(req.body?.to?.postal_code || '').replace(/\D/g, '') },
+        package: req.body?.package,
+        options: { receipt: false, own_hand: false },
+        services: '',
+      }),
     });
 
     const text = await upstream.text();

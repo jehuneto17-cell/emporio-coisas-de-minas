@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  StyleSheet, Modal, TextInput, Alert,
+  StyleSheet, Modal, TextInput,
   ActivityIndicator, Linking, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { alerta } from '../utils/alerta';
 import { C } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { sendPasswordResetEmail, deleteAccount, getAuthErrorMessage } from '../services/auth';
@@ -70,7 +71,7 @@ export default function PrivacyScreen({ navigation }) {
 
   async function handlePasswordReset() {
     if (!resetEmail.trim()) {
-      Alert.alert('Informe o e-mail', 'Digite o e-mail cadastrado para redefinir a senha.');
+      alerta('Informe o e-mail', 'Digite o e-mail cadastrado para redefinir a senha.');
       return;
     }
     setResetLoading(true);
@@ -78,7 +79,7 @@ export default function PrivacyScreen({ navigation }) {
       await sendPasswordResetEmail(resetEmail.trim());
       setResetDone(true);
     } catch (e) {
-      Alert.alert('Erro', getAuthErrorMessage(e.code));
+      alerta('Erro', getAuthErrorMessage(e.code));
     } finally {
       setResetLoading(false);
     }
@@ -86,7 +87,7 @@ export default function PrivacyScreen({ navigation }) {
 
   async function handleDeleteAccount() {
     if (!deletePassword.trim()) {
-      Alert.alert('Senha obrigatória', 'Digite sua senha atual para confirmar a exclusão.');
+      alerta('Senha obrigatória', 'Digite sua senha atual para confirmar a exclusão.');
       return;
     }
     setDeleteLoading(true);
@@ -94,7 +95,7 @@ export default function PrivacyScreen({ navigation }) {
       await deleteAccount(deletePassword);
       await logout();
       setDeleteModal(false);
-      Alert.alert(
+      alerta(
         'Conta excluída',
         'Seus dados pessoais (carrinho, favoritos, endereços e preferências) foram removidos. O histórico de pedidos é mantido por período determinado, conforme exigido pela legislação fiscal e de defesa do consumidor.'
       );
@@ -102,7 +103,7 @@ export default function PrivacyScreen({ navigation }) {
       const msg = e.code
         ? getAuthErrorMessage(e.code)
         : 'Não foi possível excluir a conta. Verifique sua senha e tente novamente.';
-      Alert.alert('Erro', msg);
+      alerta('Erro', msg);
     } finally {
       setDeleteLoading(false);
     }

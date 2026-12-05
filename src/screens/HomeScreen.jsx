@@ -7,13 +7,12 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
-  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { C, fmt, isEsgotado } from '../theme';
+import { C, fmt, isEsgotado, APP_W } from '../theme';
 import { getProducts, getCategories, getBanners, getProductsByCategory } from '../services/firestore';
 import { Jar, Cake, Pepper, FireSimple, Bread, Wine, ShoppingBag } from 'phosphor-react-native';
 import { useCart } from '../context/CartContext';
@@ -22,7 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { getUnreadCount } from './NotificationsPanel';
 import { otimizar } from '../services/cloudinary';
 
-const { width: SW } = Dimensions.get('window');
+const SW = APP_W;
 const CARD_W        = 168;
 const GRID_W        = (SW - 20 * 2 - 10) / 2;
 

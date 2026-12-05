@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, TextInput,
-  StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView,
+  StyleSheet, ActivityIndicator, KeyboardAvoidingView,
   Platform, Modal, Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { alerta } from '../utils/alerta';
 import { C } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -160,17 +161,15 @@ export default function AddressesScreen({ navigation }) {
 
   async function handleSave() {
     if (!form.street.trim()) {
-      Alert.alert('Atenção', 'Informe o nome da rua.');
+      alerta('Atenção', 'Informe o nome da rua.');
       return;
     }
     if (!form.city.trim()) {
-      Alert.alert('Atenção', 'Informe a cidade.');
+      alerta('Atenção', 'Informe a cidade.');
       return;
     }
     if (form.cpf && form.cpf.replace(/\D/g, '').length !== 11) {
-      Platform.OS === 'web'
-        ? window.alert('CPF inválido. Digite os 11 dígitos.')
-        : Alert.alert('CPF inválido', 'Digite os 11 dígitos.');
+      alerta('CPF inválido', 'Digite os 11 dígitos.');
       return;
     }
     setSaving(true);
@@ -186,7 +185,7 @@ export default function AddressesScreen({ navigation }) {
       await load();
       closeModal();
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar o endereço.');
+      alerta('Erro', 'Não foi possível salvar o endereço.');
     } finally {
       setSaving(false);
     }
@@ -213,7 +212,7 @@ export default function AddressesScreen({ navigation }) {
       await setDefaultAddress(user.uid, id);
       setAddresses(prev => prev.map(a => ({ ...a, isDefault: a.id === id })));
     } catch {
-      Alert.alert('Erro', 'Não foi possível definir o endereço padrão.');
+      alerta('Erro', 'Não foi possível definir o endereço padrão.');
     }
   }
 

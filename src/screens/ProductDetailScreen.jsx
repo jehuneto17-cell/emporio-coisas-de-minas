@@ -109,6 +109,10 @@ export default function ProductDetailScreen({ navigation, route }) {
       } else {
         Alert.alert('Obrigado!', 'Sua avaliação foi enviada.');
       }
+    } else if (Platform.OS === 'web') {
+      window.alert('Não foi possível enviar sua avaliação. Tente novamente.');
+    } else {
+      Alert.alert('Erro', 'Não foi possível enviar sua avaliação. Tente novamente.');
     }
   }
 
@@ -389,7 +393,7 @@ export default function ProductDetailScreen({ navigation, route }) {
                 <Ionicons name="remove" size={14} color={C.brown} />
               </TouchableOpacity>
               <Text style={styles.qtyNum}>{qty}</Text>
-              <TouchableOpacity onPress={() => setQty(qty + 1)} style={[styles.qtyBtn, styles.qtyBtnActive]}>
+              <TouchableOpacity onPress={() => setQty(Math.min(qty + 1, product.stock > 0 ? product.stock : 99))} style={[styles.qtyBtn, styles.qtyBtnActive]}>
                 <Ionicons name="add" size={14} color="#fff" />
               </TouchableOpacity>
             </View>

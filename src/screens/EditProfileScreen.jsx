@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, TextInput,
-  StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
+  StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { alerta } from '../utils/alerta';
 import { C } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { getUserProfile, updateUserProfile } from '../services/firestore';
@@ -58,7 +59,7 @@ export default function EditProfileScreen({ navigation }) {
   }, [user]);
 
   async function handleSave() {
-    if (!name.trim()) { Alert.alert('Atenção', 'O nome é obrigatório'); return; }
+    if (!name.trim()) { alerta('Atenção', 'O nome é obrigatório'); return; }
     setSaving(true);
     try {
       await updateUserProfile(user.uid, {
@@ -66,9 +67,9 @@ export default function EditProfileScreen({ navigation }) {
         phone: phone.trim(),
         birthDate: birthDate.trim(),
       });
-      Alert.alert('Sucesso', 'Perfil atualizado!', [{ text: 'OK', onPress: () => navigation.goBack() }]);
+      alerta('Sucesso', 'Perfil atualizado!', () => navigation.goBack());
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar. Tente novamente.');
+      alerta('Erro', 'Não foi possível salvar. Tente novamente.');
     } finally {
       setSaving(false);
     }

@@ -86,7 +86,7 @@ export default function CartScreen({ navigation }) {
                   <Ionicons name="remove" size={14} color={C.muted} />
                 </TouchableOpacity>
                 <Text style={styles.qtyNum}>{it.qty}</Text>
-                <TouchableOpacity onPress={() => updateQuantity(it.id, it.qty + 1)} style={[styles.qtyBtn, styles.qtyBtnActive]}>
+                <TouchableOpacity onPress={() => updateQuantity(it.id, it.stock > 0 ? Math.min(it.qty + 1, it.stock) : it.qty + 1)} style={[styles.qtyBtn, styles.qtyBtnActive]}>
                   <Ionicons name="add" size={14} color="#fff" />
                 </TouchableOpacity>
               </View>

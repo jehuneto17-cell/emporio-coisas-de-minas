@@ -20,6 +20,30 @@ const CartContext = createContext(null);
 
 const SHIPPING_FEE = 15.9;
 
+// O admin grava cupom como texto: value '15%' | 'R$ 11,00' | 'Frete grátis', min 'R$ 80,00',
+// expires 'dd/mm/aaaa'. Converte para número/Date.
+function parseBRL(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v ?? '').replace(/[^\d.,]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); // 1.234,50
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseDataBR(v) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v || ''));
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59) : null;
+}
+
+// Calcula o desconto em R$ de um cupom sobre o subtotal. Frete grátis não dá desconto no subtotal.
+function calcDesconto(cupom, subtotal) {
+  if (!cupom || cupom.freteGratis || subtotal < (cupom.minOrder || 0)) return 0;
+  const bruto = cupom.percentual
+    ? subtotal * (cupom.valor / 100)
+    : cupom.valor;
+  return Math.min(subtotal, Math.max(0, bruto));
+}
+
 export function CartProvider({ children }) {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
@@ -49,7 +73,8 @@ export function CartProvider({ children }) {
     setItems((arr) => {
       const exists = arr.find((x) => x.id === item.id);
       if (exists) {
-        const updated = { ...exists, qty: exists.qty + (item.qty ?? 1) };
+        const somado = exists.qty + (item.qty ?? 1);
+        const updated = { ...exists, qty: exists.stock > 0 ? Math.min(somado, exists.stock) : somado };
         if (user) setCartItem(user.uid, updated).catch((e) => console.warn('[Cart]', e));
         return arr.map((x) => x.id === item.id ? updated : x);
       }
@@ -115,22 +140,30 @@ export function CartProvider({ children }) {
         setCouponError('Cupom inválido ou não encontrado.');
         return false;
       }
-      const status = (found.status || '').toLowerCase();
-      if (status !== 'ativo') {
+      const fail = (msg) => {
         setCouponApplied(false);
         setCouponData(null);
-        setCouponError('Este cupom não está mais ativo.');
+        setCouponError(msg);
         return false;
+      };
+      if ((found.status || '').toLowerCase() !== 'ativo') {
+        return fail('Este cupom não está mais ativo.');
       }
-      const minOrder = found.minOrder ?? found.minimo ?? 0;
+      const validade = parseDataBR(found.expires);
+      if (validade && validade < new Date()) return fail('Este cupom expirou.');
+      if (found.limit > 0 && (found.uses || 0) >= found.limit) {
+        return fail('Este cupom atingiu o limite de usos.');
+      }
+      const minOrder = parseBRL(found.min ?? found.minOrder ?? found.minimo);
       if (subtotal < minOrder) {
-        setCouponApplied(false);
-        setCouponData(null);
-        setCouponError(`Pedido mínimo de ${fmt(minOrder)} para usar este cupom.`);
-        return false;
+        return fail(`Pedido mínimo de ${fmt(minOrder)} para usar este cupom.`);
       }
-      const discountValue = found.discountValue ?? found.valor ?? found.discount ?? 0;
-      setCouponData({ ...found, discountValue });
+      const tipo = (found.type || '').toLowerCase();
+      const freteGratis = tipo.startsWith('frete');
+      const percentual = tipo.startsWith('percent') || String(found.value || '').includes('%');
+      const valor = parseBRL(found.value ?? found.discountValue ?? found.valor ?? found.discount);
+      if (!freteGratis && valor <= 0) return fail('Este cupom não está configurado corretamente.');
+      setCouponData({ ...found, freteGratis, percentual, valor, minOrder });
       setCouponApplied(true);
       return true;
     } catch (e) {
@@ -150,7 +183,8 @@ export function CartProvider({ children }) {
   }, []);
 
   const shipping = items.length ? SHIPPING_FEE : 0;
-  const discount = couponApplied && couponData && items.length ? couponData.discountValue : 0;
+  const discount = couponApplied && couponData && items.length ? calcDesconto(couponData, subtotal) : 0;
+  const freteGratis = !!(couponApplied && couponData?.freteGratis);
   const total = Math.max(0, subtotal + shipping - discount);
 
   const value = {
@@ -171,6 +205,7 @@ export function CartProvider({ children }) {
     totalItems,
     shipping,
     discount,
+    freteGratis,
     total,
   };
 

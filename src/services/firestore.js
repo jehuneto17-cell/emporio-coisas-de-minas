@@ -10,9 +10,7 @@ import {
   updateDoc,
   deleteDoc,
   writeBatch,
-  increment,
   serverTimestamp,
-  runTransaction,
 } from 'firebase/firestore';
 import app from './firebase';
 
@@ -107,10 +105,21 @@ export async function createUserProfile(uid, { name, email, phone, cpf }) {
 
 export async function upsertClienteAdmin(uid, data) {
   try {
-    await setDoc(doc(db, 'clientes', uid), {
+    const ref = doc(db, 'clientes', uid);
+    const snap = await getDoc(ref);
+    const basico = {
       name: data.name || '',
       email: data.email || '',
       phone: data.phone || '',
+      updatedAt: serverTimestamp(),
+    };
+    if (snap.exists()) {
+      // Já existe: só atualiza dados de contato. Nunca zera orders/spent/tier do admin.
+      await setDoc(ref, basico, { merge: true });
+      return;
+    }
+    await setDoc(ref, {
+      ...basico,
       city: data.city || '',
       status: 'ativo',
       tier: 'Novo',
@@ -119,8 +128,7 @@ export async function upsertClienteAdmin(uid, data) {
       since: new Date().toLocaleDateString('pt-BR'),
       last: '—',
       createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+    });
   } catch (e) {
     console.warn('[upsertClienteAdmin]', e.message);
   }
@@ -157,40 +165,6 @@ export async function addOrder(uid, orderData) {
   return orderId;
 }
 
-export async function savePixData(uid, orderId, pixData) {
-  try {
-    await setDoc(doc(db, 'users', uid, 'orders', orderId), {
-      pixId: pixData.id,
-      pixQrCode: pixData.qr_code,
-      pixQrCodeBase64: pixData.qr_code_base64,
-      pixStatus: 'pending',
-    }, { merge: true });
-    // Espelha no /pedidos também
-    await setDoc(doc(db, 'pedidos', orderId), {
-      pixId: pixData.id,
-      pixStatus: 'pending',
-      status: 'Aguardando pagamento',
-    }, { merge: true });
-  } catch (e) {
-    console.warn('[savePixData]', e.message);
-  }
-}
-
-export async function updatePixStatus(uid, orderId, status) {
-  try {
-    await setDoc(doc(db, 'users', uid, 'orders', orderId), {
-      pixStatus: status,
-      status: status === 'approved' ? 'Pago' : 'Aguardando pagamento',
-    }, { merge: true });
-    await setDoc(doc(db, 'pedidos', orderId), {
-      pixStatus: status,
-      status: status === 'approved' ? 'Pago' : 'Aguardando pagamento',
-    }, { merge: true });
-  } catch (e) {
-    console.warn('[updatePixStatus]', e.message);
-  }
-}
-
 export async function marcarComprovanteEnviado(uid, orderId, comprovanteUrl) {
   try {
     const data = {
@@ -199,7 +173,8 @@ export async function marcarComprovanteEnviado(uid, orderId, comprovanteUrl) {
       comprovanteEnviadoEm: serverTimestamp(),
     };
     await setDoc(doc(db, 'users', uid, 'orders', orderId), data, { merge: true });
-    await setDoc(doc(db, 'pedidos', orderId), data, { merge: true });
+    // uid vai junto: se o espelho não existir, as regras exigem uid do dono na criação.
+    await setDoc(doc(db, 'pedidos', orderId), { ...data, uid }, { merge: true });
   } catch (e) {
     console.warn('[marcarComprovanteEnviado]', e.message);
     throw e;
@@ -213,21 +188,6 @@ export async function getPedidoAdmin(orderId) {
     return { id: snap.id, ...snap.data() };
   } catch (e) {
     console.warn('[getPedidoAdmin]', e.message);
-    return null;
-  }
-}
-
-export async function getTrackingInfo(trackingCode) {
-  if (!trackingCode || trackingCode === '—' || trackingCode.trim() === '') return null;
-  try {
-    const res = await fetch(
-      `https://emporio-coisas-de-minas.vercel.app/api/rastrear?codigo=${trackingCode}`
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data;
-  } catch (e) {
-    console.warn('[getTrackingInfo]', e.message);
     return null;
   }
 }
@@ -474,35 +434,6 @@ export async function hasUserBoughtProduct(uid, productId) {
   }
 }
 
-export async function decrementarEstoque(items) {
-  if (!items || items.length === 0) return;
-
-  for (const item of items) {
-    if (!item.id) continue;
-    const ref = doc(db, 'produtos', String(item.id));
-
-    try {
-      await runTransaction(db, async (transaction) => {
-        const snap = await transaction.get(ref);
-        if (!snap.exists()) return;
-
-        const currentStock = snap.data().stock ?? 0;
-        const newStock = Math.max(0, currentStock - (item.qty || 1));
-
-        transaction.update(ref, {
-          stock: newStock,
-          status: newStock === 0 ? 'Esgotado' : 'Ativo',
-          updatedAt: new Date(),
-        });
-      });
-    } catch (e) {
-      console.warn('[decrementarEstoque] falha ao decrementar produto', item.id, ':', e.message);
-      // Não relança o erro para não interromper o restante do checkout,
-      // mas o log acima permite investigar se isso ocorrer.
-    }
-  }
-}
-
 export async function getCupons() {
   try {
     const snap = await getDocs(collection(db, 'cupons'));
@@ -556,22 +487,23 @@ export async function submitReview(productId, uid, userName, rating, comment) {
       comment: comment.trim(),
       createdAt: serverTimestamp(),
     });
-
-    const snap = await getDocs(collection(db, 'produtos', productId, 'reviews'));
-    const reviews = snap.docs.map(d => d.data());
-    const count = reviews.length;
-    const avg = count > 0
-      ? reviews.reduce((s, r) => s + (r.rating || 0), 0) / count
-      : 0;
-
-    await setDoc(doc(db, 'produtos', productId), {
-      rating: Math.round(avg * 10) / 10,
-      reviewCount: count,
-    }, { merge: true });
-
-    return true;
   } catch (e) {
     console.warn('[submitReview]', e.message);
     return false;
   }
+
+  // Média no doc do produto: as regras só deixam o cliente mexer em rating/reviewCount.
+  try {
+    const snap = await getDocs(collection(db, 'produtos', productId, 'reviews'));
+    const reviews = snap.docs.map(d => d.data());
+    const count = reviews.length;
+    const avg = count > 0 ? reviews.reduce((s, r) => s + (r.rating || 0), 0) / count : 0;
+    await updateDoc(doc(db, 'produtos', productId), {
+      rating: Math.round(avg * 10) / 10,
+      reviewCount: count,
+    });
+  } catch (e) {
+    console.warn('[submitReview] média não atualizada:', e.message);
+  }
+  return true;
 }

@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, fmt } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { addOrder, getAddresses, getProductById, addPedidoAdmin, getUserProfile, decrementarEstoque, getConfiguracoes } from '../services/firestore';
+import { addOrder, getAddresses, getProductById, addPedidoAdmin, getUserProfile, getConfiguracoes } from '../services/firestore';
 
 const CEP_ORIGEM = '37902308';
 
@@ -61,7 +61,7 @@ const LOJA_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Rua+dos+P
 
 export default function CheckoutScreen({ navigation }) {
   const { isAuthenticated, user } = useAuth();
-  const { items, totalItems, subtotal, discount, coupon, couponApplied, clearCart } = useCart();
+  const { items, totalItems, subtotal, discount, freteGratis, coupon, couponApplied, clearCart } = useCart();
 
   async function getAuthToken() {
     if (!user) return null;
@@ -269,7 +269,7 @@ export default function CheckoutScreen({ navigation }) {
   const selectedOption = shippingOptions.find((o) => o.id === method) || null;
   const isMototaxiSelected = selectedOption?.id === 'mototaxi';
   const shippingCost = selectedOption ? parseFloat(selectedOption.price) : 0;
-  const effectiveShippingCost = deliveryMode === 'pickup' ? 0 : shippingCost;
+  const effectiveShippingCost = deliveryMode === 'pickup' || freteGratis ? 0 : shippingCost;
   const cardSurcharge = tab === 'card' ? (subtotal - discount) * (taxaCartao / 100) : 0;
   const checkoutTotal = Math.max(0, subtotal - discount + effectiveShippingCost + cardSurcharge);
 
@@ -504,11 +504,13 @@ export default function CheckoutScreen({ navigation }) {
             return; // NÃO navega — mantém na tela para corrigir
           }
 
-          // Pagamento aprovado!
-          await decrementarEstoque(items);
+          // Servidor já marcou o pedido como Pago e baixou o estoque (api/criar-pagamento-cartao).
           setCardLoading(false);
           clearCart();
-          navigation.navigate('OrderConfirmation', { orderId, paymentStatus: 'approved' });
+          navigation.navigate('OrderConfirmation', {
+            orderId,
+            paymentStatus: data.status === 'approved' ? 'approved' : 'pending',
+          });
         } catch (e) {
           console.warn('[Cartão] erro:', e.message);
           setCardError(e.message || 'Erro ao processar cartão. Tente novamente.');
@@ -901,7 +903,7 @@ export default function CheckoutScreen({ navigation }) {
           <SummaryRow label={`${totalItems} ${totalItems === 1 ? 'item' : 'itens'}`} value={fmt(subtotal)} />
           <SummaryRow
             label={shippingLabel}
-            value={deliveryMode === 'pickup' ? 'Grátis' : loadingShipping ? '…' : effectiveShippingCost > 0 ? fmt(effectiveShippingCost) : '—'}
+            value={deliveryMode === 'pickup' || freteGratis ? 'Grátis' : loadingShipping ? '…' : effectiveShippingCost > 0 ? fmt(effectiveShippingCost) : '—'}
           />
           {tab === 'card' && cardSurcharge > 0 && (
             <View style={styles.summaryRow}>
