@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
   StyleSheet, Linking,
@@ -6,11 +6,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C } from '../theme';
+import { carregarNumeroWhatsApp, LOJA_WHATSAPP } from '../utils/whatsapp';
 
 const FAQS = [
   {
     q: 'Como faço um pedido?',
-    a: 'Escolha os produtos, adicione ao carrinho e finalize no Checkout. Você pode pagar via PIX, cartão de crédito ou boleto bancário.',
+    a: 'Escolha os produtos, adicione ao carrinho e finalize no Checkout. Seu pedido é enviado para o WhatsApp da loja, onde você combina o pagamento (PIX, cartão ou dinheiro) e a entrega.',
   },
   {
     q: 'Qual o prazo de entrega?',
@@ -66,11 +67,11 @@ function FaqItem({ item }) {
   );
 }
 
-const WHATSAPP_PHONE = '5535998539441';
-
 export default function HelpScreen({ navigation }) {
+  const [numero, setNumero] = useState(LOJA_WHATSAPP);
+  useEffect(() => { carregarNumeroWhatsApp().then(setNumero); }, []);
   const whatsapp = () => {
-    Linking.openURL(`https://wa.me/${WHATSAPP_PHONE}?text=Olá%2C%20preciso%20de%20ajuda%20com%20meu%20pedido%20no%20Empório%20Coisas%20de%20Minas.`);
+    Linking.openURL(`https://wa.me/${numero}?text=Olá%2C%20preciso%20de%20ajuda%20com%20meu%20pedido%20no%20Empório%20Coisas%20de%20Minas.`);
   };
 
   return (

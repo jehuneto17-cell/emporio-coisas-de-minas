@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Image, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,10 +23,10 @@ function formatDate(ts) {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-const PAY_LABELS = { card: 'Cartão', boleto: 'Boleto', pix: 'Pix' };
+const PAY_LABELS = { card: 'Cartão', boleto: 'Boleto', pix: 'Pix', whatsapp: 'A combinar' };
 
 export default function OrderConfirmationScreen({ navigation, route }) {
-  const { orderId, paymentStatus } = route.params ?? {};
+  const { orderId, paymentStatus, whatsappUrl } = route.params ?? {};
   const { user } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -91,9 +91,11 @@ export default function OrderConfirmationScreen({ navigation, route }) {
               </View>
             </View>
           </View>
-          <Text style={styles.successTitle}>Pedido Confirmado!</Text>
+          <Text style={styles.successTitle}>{paymentStatus === 'whatsapp' ? 'Pedido registrado!' : 'Pedido Confirmado!'}</Text>
           <Text style={styles.successSub}>
-            {paymentStatus === 'awaiting-confirmation'
+            {paymentStatus === 'whatsapp'
+              ? 'Envie o pedido para a loja no WhatsApp para combinar o pagamento e a entrega.'
+              : paymentStatus === 'awaiting-confirmation'
               ? 'Comprovante enviado! Estamos conferindo seu pagamento. Você será avisado quando for confirmado.'
               : paymentStatus === 'approved' || order?.paymentMethod !== 'pix'
               ? 'Seu pagamento foi aprovado com sucesso'
@@ -117,7 +119,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
               <View style={styles.metaSep} />
               <View style={styles.metaItem}>
                 <Ionicons name="time-outline" size={14} color={C.muted} />
-                <Text style={styles.metaText}>Entrega em 3–5 dias</Text>
+                <Text style={styles.metaText}>{paymentStatus === 'whatsapp' ? 'Prazo combinado no WhatsApp' : 'Entrega em 3–5 dias'}</Text>
               </View>
             </View>
           </View>
@@ -219,11 +221,18 @@ export default function OrderConfirmationScreen({ navigation, route }) {
         {/* Payment Info */}
         <View style={styles.section}>
           <View style={styles.payCard}>
-            <View style={styles.mpLogo}><Text style={styles.mpText}>MP</Text></View>
-            <Text style={styles.payLabel}>Mercado Pago</Text>
+            <View style={[styles.mpLogo, paymentStatus === 'whatsapp' && { backgroundColor: '#25d366' }]}>
+              {paymentStatus === 'whatsapp' ? <Ionicons name="logo-whatsapp" size={18} color="#fff" /> : <Text style={styles.mpText}>MP</Text>}
+            </View>
+            <Text style={styles.payLabel}>{paymentStatus === 'whatsapp' ? 'WhatsApp da loja' : 'Mercado Pago'}</Text>
             <View style={styles.payBadge}><Text style={styles.payBadgeText}>{displayMethod}</Text></View>
             <View style={{ flex: 1 }} />
-            {paymentStatus === 'awaiting-confirmation' ? (
+            {paymentStatus === 'whatsapp' ? (
+              <View style={[styles.approvedBadge, { backgroundColor: '#fff3e0' }]}>
+                <Text style={[styles.approvedText, { color: '#f57c00' }]}>Aguardando</Text>
+                <Ionicons name="time-outline" size={11} color="#f57c00" />
+              </View>
+            ) : paymentStatus === 'awaiting-confirmation' ? (
               <View style={[styles.approvedBadge, { backgroundColor: '#fff3e0' }]}>
                 <Text style={[styles.approvedText, { color: '#f57c00' }]}>Em conferência</Text>
                 <Ionicons name="time-outline" size={11} color="#f57c00" />
@@ -244,6 +253,15 @@ export default function OrderConfirmationScreen({ navigation, route }) {
 
         {/* Actions */}
         <View style={styles.section}>
+          {whatsappUrl ? (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: '#25d366', flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 10 }]}
+              onPress={() => Linking.openURL(whatsappUrl).catch(() => {})}
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#fff" />
+              <Text style={styles.primaryBtnText}>Enviar pedido no WhatsApp</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Main')}>
             <Text style={styles.primaryBtnText}>Continuar Comprando</Text>
           </TouchableOpacity>

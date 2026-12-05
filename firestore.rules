@@ -53,7 +53,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /configuracoes/{id} {
-      allow read: if isAuth();
+      // 'loja' (nome, WhatsApp, endereço) é pública; o resto (ex.: pagamento) só logado.
+      allow read: if id == 'loja' || isAuth();
       allow write: if isAdmin();
     }
     match /cupons/{id} {

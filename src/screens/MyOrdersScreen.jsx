@@ -88,7 +88,7 @@ function formatDate(ts) {
   }
 }
 
-const PAY_LABELS = { card: 'Cartão', boleto: 'Boleto', pix: 'PIX' };
+const PAY_LABELS = { card: 'Cartão', boleto: 'Boleto', pix: 'PIX', whatsapp: 'WhatsApp' };
 
 export default function MyOrdersScreen({ navigation }) {
   const { user } = useAuth();
@@ -123,7 +123,7 @@ export default function MyOrdersScreen({ navigation }) {
     const shortId = '#' + String(o.id).slice(-6);
     const totalStr = typeof o.total === 'number' ? fmt(o.total) : (o.total || '—');
     const itemCount = Array.isArray(o.items) ? o.items.length : 0;
-    const payLabel = PAY_LABELS[o.paymentMethod] ?? 'PIX';
+    const payLabel = PAY_LABELS[o.paymentMethod] ?? 'A combinar';
     const productImages = Array.isArray(o.items)
       ? o.items.slice(0, 3).map(item => (item.images && item.images[0]) || item.imageUrl || null).filter(Boolean)
       : [];

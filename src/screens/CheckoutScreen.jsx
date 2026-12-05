@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, fmt } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { addOrder, getAddresses, getProductById, addPedidoAdmin, getUserProfile, getConfiguracoes } from '../services/firestore';
+import { linkPedidoWhatsApp, carregarNumeroWhatsApp, LOJA_WHATSAPP } from '../utils/whatsapp';
+import { addOrder, getAddresses, getProductById, addPedidoAdmin, getUserProfile } from '../services/firestore';
 
 const CEP_ORIGEM = '37902308';
 
@@ -50,10 +51,6 @@ function getApiBaseUrl() {
 const API_BASE = getApiBaseUrl();
 
 const FRETE_API_URL = `${API_BASE}/api/calcular-frete`;
-const CARTAO_API_URL = `${API_BASE}/api/criar-pagamento-cartao`;
-
-const MP_PUBLIC_KEY = 'APP_USR-1cbd888f-0b77-47d3-9d65-62a584297e32';
-
 const mapaLoja = require('../../assets/mapa-loja.png');
 
 const LOJA_ENDERECO = 'Rua dos Piantinos, 657 — Bairro Muarama — Passos, MG';
@@ -74,7 +71,6 @@ export default function CheckoutScreen({ navigation }) {
   }
 
   const [deliveryMode, setDeliveryMode] = useState('delivery'); // 'delivery' | 'pickup'
-  const [tab, setTab] = useState('pix');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -88,36 +84,16 @@ export default function CheckoutScreen({ navigation }) {
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [shippingError, setShippingError] = useState(null);
 
-  // Cartão
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardName, setCardName] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [cardCpf, setCardCpf] = useState('');
-  const [cardError, setCardError] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
-  const [cardLoading, setCardLoading] = useState(false);
+  const [numeroLoja, setNumeroLoja] = useState(LOJA_WHATSAPP);
 
-  // Taxa de acréscimo para pagamento com cartão (lida do Firestore; padrão 3%)
-  const [taxaCartao, setTaxaCartao] = useState(3.0);
-  const [boletoAtivo, setBoletoAtivo] = useState(false);
-  const [cartaoAtivo, setCartaoAtivo] = useState(true);
+  // WhatsApp que recebe os pedidos — cadastrado pelo dono em Configurações do admin.
+  useEffect(() => { carregarNumeroWhatsApp().then(setNumeroLoja); }, []);
 
   useEffect(() => {
     if (!isAuthenticated) {
       setShowAuthModal(true);
     }
-  }, []);
-
-  // Busca a taxa de acréscimo do cartão configurada no painel admin
-  useEffect(() => {
-    getConfiguracoes().then((cfg) => {
-      if (cfg?.pagamento) {
-        setTaxaCartao(parseFloat(cfg.pagamento.taxaCredito) || 3.0);
-        setCartaoAtivo(cfg.pagamento.cartaoAtivo !== false);
-        setBoletoAtivo(cfg.pagamento.boletoAtivo === true);
-      }
-    }).catch(() => {});
   }, []);
 
   // Carrega endereço padrão do usuário
@@ -270,8 +246,7 @@ export default function CheckoutScreen({ navigation }) {
   const isMototaxiSelected = selectedOption?.id === 'mototaxi';
   const shippingCost = selectedOption ? parseFloat(selectedOption.price) : 0;
   const effectiveShippingCost = deliveryMode === 'pickup' || freteGratis ? 0 : shippingCost;
-  const cardSurcharge = tab === 'card' ? (subtotal - discount) * (taxaCartao / 100) : 0;
-  const checkoutTotal = Math.max(0, subtotal - discount + effectiveShippingCost + cardSurcharge);
+  const checkoutTotal = Math.max(0, subtotal - discount + effectiveShippingCost);
 
   function cleanUndefined(obj) {
     if (obj === null || obj === undefined) return null;
@@ -284,91 +259,6 @@ export default function CheckoutScreen({ navigation }) {
       );
     }
     return obj;
-  }
-
-  function formatCardNumber(v) {
-    return v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-  }
-  function formatExpiry(v) {
-    const d = v.replace(/\D/g, '').slice(0, 4);
-    return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
-  }
-  function formatCpf(v) {
-    const d = v.replace(/\D/g, '').slice(0, 11);
-    if (d.length <= 3) return d;
-    if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
-    if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
-    return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9);
-  }
-
-  async function tokenizarCartao() {
-    // Validações básicas
-    const numLimpo = cardNumber.replace(/\D/g, '');
-    if (numLimpo.length < 13 || numLimpo.length > 16) {
-      throw new Error('Número do cartão inválido.');
-    }
-    if (!cardName.trim()) {
-      throw new Error('Informe o nome como está no cartão.');
-    }
-    const [mm, aa] = cardExpiry.split('/');
-    if (!mm || !aa || parseInt(mm) < 1 || parseInt(mm) > 12) {
-      throw new Error('Validade inválida. Use o formato MM/AA.');
-    }
-    const cvvLimpo = cardCvv.replace(/\D/g, '');
-    if (cvvLimpo.length < 3) {
-      throw new Error('CVV inválido.');
-    }
-    const cpfLimpo = cardCpf.replace(/\D/g, '');
-    if (cpfLimpo.length !== 11) {
-      throw new Error('CPF do titular inválido.');
-    }
-
-    // Verifica se o SDK do Mercado Pago está carregado (só funciona na web)
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.MercadoPago) {
-      throw new Error('Pagamento com cartão disponível apenas na versão web no momento.');
-    }
-
-    const mp = new window.MercadoPago(MP_PUBLIC_KEY, { locale: 'pt-BR' });
-
-    // Gera o token do cartão
-    const tokenData = await mp.createCardToken({
-      cardNumber: numLimpo,
-      cardholderName: cardName.trim().toUpperCase(),
-      cardExpirationMonth: mm,
-      cardExpirationYear: '20' + aa,
-      securityCode: cvvLimpo,
-      identificationType: 'CPF',
-      identificationNumber: cpfLimpo,
-    });
-
-    if (!tokenData || !tokenData.id) {
-      throw new Error('Não foi possível gerar o token do cartão. Verifique os dados.');
-    }
-
-    // Detecta a bandeira do cartão (paymentMethodId)
-    // O bin são os primeiros 6 dígitos
-    let paymentMethodId = 'visa'; // fallback
-    let issuerId = null;
-    try {
-      const bin = numLimpo.slice(0, 6);
-      const pmResponse = await fetch(`https://api.mercadopago.com/v1/payment_methods/search?public_key=${MP_PUBLIC_KEY}&bin=${bin}&marketplace=NONE`);
-      const pmData = await pmResponse.json();
-      if (pmData.results && pmData.results.length > 0) {
-        paymentMethodId = pmData.results[0].id;
-        // Busca issuer (emissor do cartão)
-        if (pmData.results[0].issuer && pmData.results[0].issuer.id) {
-          issuerId = String(pmData.results[0].issuer.id);
-        }
-      }
-    } catch (e) {
-      console.warn('[Cartão] erro ao detectar bandeira, usando fallback:', e.message);
-    }
-
-    return {
-      token: tokenData.id,
-      paymentMethodId,
-      issuerId,
-    };
   }
 
   async function handleConfirm() {
@@ -384,144 +274,83 @@ export default function CheckoutScreen({ navigation }) {
       setCheckoutError('Aguarde o cálculo do frete ou tente novamente.');
       return;
     }
-    if (isMototaxiSelected && tab === 'boleto') {
-      setCheckoutError('Mototaxi não está disponível para pagamento via boleto. Escolha PIX ou Cartão.');
-      return;
-    }
     setCheckoutError('');
     setConfirming(true);
     try {
-      const orderId = await addOrder(user?.uid, cleanUndefined({
+      const shippingMethod = deliveryMode === 'pickup'
+        ? 'Retirada na loja'
+        : isMototaxiSelected ? 'mototaxi' : (selectedOption?.name || '');
+      const shippingCompany = deliveryMode === 'pickup'
+        ? ''
+        : isMototaxiSelected ? 'Mototaxi Local' : (selectedOption?.company?.name || '');
+      const address = deliveryMode === 'pickup'
+        ? { label: 'Retirada na loja', city: 'Passos', state: 'MG' }
+        : deliveryAddress;
+      const deliveryCity = deliveryMode === 'delivery' && isMototaxiSelected ? deliveryAddress?.city : undefined;
+
+      // Pagamento é combinado com a loja pelo WhatsApp: o pedido nasce 'Pendente' e o dono
+      // confirma o pagamento no painel (que também baixa o estoque).
+      const orderId = await addOrder(user.uid, cleanUndefined({
         items,
         subtotal,
         discount,
         coupon: couponApplied ? coupon : '',
         shipping: effectiveShippingCost,
         total: checkoutTotal,
-        paymentMethod: tab,
+        paymentMethod: 'whatsapp',
         deliveryMode,
-        shippingMethod: deliveryMode === 'pickup'
-          ? 'Retirada na loja'
-          : isMototaxiSelected ? 'mototaxi' : (selectedOption?.name || method),
-        shippingCompany: deliveryMode === 'pickup'
-          ? ''
-          : isMototaxiSelected ? 'Mototaxi Local' : (selectedOption?.company?.name || ''),
+        shippingMethod: shippingMethod || method,
+        shippingCompany,
         shippingCost: effectiveShippingCost,
-        deliveryCity: deliveryMode === 'delivery' && isMototaxiSelected ? deliveryAddress?.city : undefined,
-        deliveryAddress: deliveryMode === 'pickup'
-          ? { label: 'Retirada na loja', city: 'Passos', state: 'MG' }
-          : (deliveryAddress || null),
-        status: tab === 'pix' ? 'Aguardando pagamento' : 'Pendente',
+        deliveryCity,
+        deliveryAddress: address || null,
+        status: 'Pendente',
       }));
 
-      if (user?.uid && orderId) {
-        try {
-          const userProfile = await getUserProfile(user.uid);
-          const profileForPedido = {
-            ...(userProfile || {}),
-            name: userProfile?.name || user.displayName || user.email || 'Cliente',
-            email: userProfile?.email || user.email || '',
-            phone: userProfile?.phone || '',
-          };
-          await addPedidoAdmin(user.uid, orderId, cleanUndefined({
-            items,
-            total: checkoutTotal,
-            subtotal,
-            discount,
-            coupon: couponApplied ? coupon : '',
-            deliveryMode,
-            shippingMethod: deliveryMode === 'pickup'
-              ? 'Retirada na loja'
-              : isMototaxiSelected ? 'mototaxi' : (selectedOption?.name || ''),
-            shippingCompany: deliveryMode === 'pickup'
-              ? ''
-              : isMototaxiSelected ? 'Mototaxi Local' : (selectedOption?.company?.name || ''),
-            shippingCost: effectiveShippingCost,
-            deliveryCity: deliveryMode === 'delivery' && isMototaxiSelected ? deliveryAddress?.city : undefined,
-            deliveryAddress: deliveryMode === 'pickup'
-              ? { label: 'Retirada na loja', city: 'Passos', state: 'MG' }
-              : deliveryAddress,
-            paymentMethod: tab,
-            status: tab === 'pix' ? 'Aguardando pagamento' : 'Pendente',
-          }), profileForPedido);
-        } catch (e) {
-          console.warn('[Checkout] addPedidoAdmin error', e);
-        }
+      try {
+        const userProfile = await getUserProfile(user.uid);
+        await addPedidoAdmin(user.uid, orderId, cleanUndefined({
+          items,
+          total: checkoutTotal,
+          subtotal,
+          discount,
+          coupon: couponApplied ? coupon : '',
+          deliveryMode,
+          shippingMethod,
+          shippingCompany,
+          shippingCost: effectiveShippingCost,
+          deliveryCity,
+          deliveryAddress: address,
+          paymentMethod: 'whatsapp',
+          status: 'Pendente',
+        }), {
+          ...(userProfile || {}),
+          name: userProfile?.name || user.displayName || user.email || 'Cliente',
+          email: userProfile?.email || user.email || '',
+          phone: userProfile?.phone || '',
+        });
+      } catch (e) {
+        console.warn('[Checkout] addPedidoAdmin error', e);
       }
 
-      if (tab === 'pix') {
-        // PIX manual: pedido já foi criado com status 'Aguardando pagamento'.
-        // O cliente paga depois com a chave/QR fixos da loja; a confirmação
-        // é feita manualmente pelo admin — não há cobrança nem polling aqui.
-        clearCart();
-        navigation.navigate('PixPayment', { orderId, total: checkoutTotal });
-      } else if (tab === 'card') {
-        // Cartão: tokeniza e processa via Mercado Pago
-        setCardLoading(true);
-        setCardError('');
-        try {
-          const { token, paymentMethodId, issuerId } = await tokenizarCartao();
+      const whatsappUrl = linkPedidoWhatsApp({
+        numero: numeroLoja,
+        orderId,
+        nome: user.displayName || user.email || '',
+        items,
+        subtotal,
+        discount,
+        coupon: couponApplied ? coupon : '',
+        frete: deliveryMode === 'delivery' && !selectedOption ? null : effectiveShippingCost,
+        total: checkoutTotal,
+        retirada: deliveryMode === 'pickup',
+        endereco: deliveryAddress,
+      });
 
-          const authToken = await getAuthToken();
-          const res = await fetch(CARTAO_API_URL, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-            },
-            body: JSON.stringify({
-              total: checkoutTotal,
-              email: user?.email || 'cliente@emporiominas.com.br',
-              orderId,
-              description: `Pedido #${orderId.slice(-6)} — Empório Coisas de Minas`,
-              token,
-              installments: 1,
-              paymentMethodId,
-              issuerId,
-            }),
-          });
-
-          const data = await res.json();
-
-          if (!res.ok || data.status === 'rejected') {
-            // Mapeia os status_detail comuns do MP para mensagens amigáveis
-            const msgs = {
-              cc_rejected_insufficient_amount: 'Saldo insuficiente no cartão.',
-              cc_rejected_bad_filled_card_number: 'Número do cartão incorreto.',
-              cc_rejected_bad_filled_date: 'Data de validade incorreta.',
-              cc_rejected_bad_filled_security_code: 'Código de segurança incorreto.',
-              cc_rejected_bad_filled_other: 'Dados do cartão incorretos.',
-              cc_rejected_call_for_authorize: 'Ligue para a operadora do cartão para autorizar.',
-              cc_rejected_card_disabled: 'Cartão desabilitado. Ligue para a operadora.',
-              cc_rejected_max_attempts: 'Limite de tentativas excedido. Use outro cartão.',
-              cc_rejected_duplicated_payment: 'Pagamento duplicado. Aguarde ou use outro cartão.',
-              cc_rejected_other_reason: 'Pagamento recusado. Tente com outro cartão.',
-            };
-            const detalhe = data.status_detail || '';
-            const msgErro = msgs[detalhe] || data.error || 'Pagamento recusado. Tente novamente.';
-            setCardError(msgErro);
-            setCardLoading(false);
-            return; // NÃO navega — mantém na tela para corrigir
-          }
-
-          // Servidor já marcou o pedido como Pago e baixou o estoque (api/criar-pagamento-cartao).
-          setCardLoading(false);
-          clearCart();
-          navigation.navigate('OrderConfirmation', {
-            orderId,
-            paymentStatus: data.status === 'approved' ? 'approved' : 'pending',
-          });
-        } catch (e) {
-          console.warn('[Cartão] erro:', e.message);
-          setCardError(e.message || 'Erro ao processar cartão. Tente novamente.');
-          setCardLoading(false);
-          return; // NÃO navega — mantém na tela para corrigir
-        }
-      } else {
-        // Boleto: navega direto (implementação futura)
-        clearCart();
-        navigation.navigate('OrderConfirmation', { orderId, paymentStatus: 'pending' });
-      }
+      clearCart();
+      // Tenta abrir o WhatsApp já; se o navegador bloquear, a tela seguinte tem o botão.
+      Linking.openURL(whatsappUrl).catch(() => {});
+      navigation.navigate('OrderConfirmation', { orderId, paymentStatus: 'whatsapp', whatsappUrl });
     } catch (e) {
       console.warn('[Checkout] error', e);
       setCheckoutError('Não foi possível confirmar seu pedido. Verifique sua conexão e tente novamente.');
@@ -664,7 +493,7 @@ export default function CheckoutScreen({ navigation }) {
                   </Text>
                 </View>
                 <Text style={{ fontSize: 12, color: C.muted, fontFamily: 'WorkSans_400Regular', marginTop: 6 }}>
-                  Após o pagamento, apresente o código do pedido na loja para retirar.
+                  Combine o pagamento pelo WhatsApp e apresente o código do pedido na loja para retirar.
                 </Text>
               </View>
             </TouchableOpacity>
@@ -779,122 +608,16 @@ export default function CheckoutScreen({ navigation }) {
         </View>
         )}
 
-        {/* Payment */}
+        {/* Pagamento */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardIcon}>💳</Text>
-            <Text style={styles.cardTitle}>Forma de Pagamento</Text>
-            <View style={styles.mpBadge}><Text style={styles.mpText}>MP</Text></View>
+            <Text style={styles.cardIcon}>💬</Text>
+            <Text style={styles.cardTitle}>Pagamento pelo WhatsApp</Text>
           </View>
-          <View style={styles.payTabs}>
-            {['pix', ...(cartaoAtivo ? ['card'] : []), ...(boletoAtivo ? ['boleto'] : [])].map((t) => (
-              <TouchableOpacity key={t} onPress={() => { setTab(t); setCheckoutError(''); }}
-                style={[styles.payTab, tab === t && styles.payTabActive]}>
-                <Text style={[styles.payTabText, tab === t && styles.payTabTextActive]}>
-                  {t === 'pix' ? 'Pix' : t === 'card' ? 'Cartão' : 'Boleto'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {tab === 'pix' && (
-            <View style={{ alignItems: 'center', gap: 10, paddingVertical: 16 }}>
-              <Ionicons name="qr-code-outline" size={48} color={C.muted} />
-              <Text style={{ fontSize: 13, color: C.muted, fontFamily: 'WorkSans_400Regular', textAlign: 'center' }}>
-                Ao confirmar, você verá a chave e o QR Code PIX da loja para pagar. A confirmação do pagamento é feita manualmente.
-              </Text>
-            </View>
-          )}
-          {tab === 'card' && (
-            <View style={{ gap: 12 }}>
-              <View>
-                <Text style={styles.fieldLabel}>Número do cartão</Text>
-                <TextInput
-                  style={styles.cardInput}
-                  placeholder="0000 0000 0000 0000"
-                  placeholderTextColor={C.subtle}
-                  value={cardNumber}
-                  onChangeText={(v) => setCardNumber(formatCardNumber(v))}
-                  keyboardType="numeric"
-                  maxLength={19}
-                  outlineStyle="none"
-                />
-              </View>
-              <View>
-                <Text style={styles.fieldLabel}>Nome no cartão</Text>
-                <TextInput
-                  style={styles.cardInput}
-                  placeholder="Como está no cartão"
-                  placeholderTextColor={C.subtle}
-                  value={cardName}
-                  onChangeText={setCardName}
-                  autoCapitalize="characters"
-                  outlineStyle="none"
-                />
-              </View>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Validade</Text>
-                  <TextInput
-                    style={styles.cardInput}
-                    placeholder="MM/AA"
-                    placeholderTextColor={C.subtle}
-                    value={cardExpiry}
-                    onChangeText={(v) => setCardExpiry(formatExpiry(v))}
-                    keyboardType="numeric"
-                    maxLength={5}
-                    outlineStyle="none"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>CVV</Text>
-                  <TextInput
-                    style={styles.cardInput}
-                    placeholder="123"
-                    placeholderTextColor={C.subtle}
-                    value={cardCvv}
-                    onChangeText={(v) => setCardCvv(v.replace(/\D/g, '').slice(0, 4))}
-                    keyboardType="numeric"
-                    maxLength={4}
-                    secureTextEntry
-                    outlineStyle="none"
-                  />
-                </View>
-              </View>
-              <View>
-                <Text style={styles.fieldLabel}>CPF do titular</Text>
-                <TextInput
-                  style={styles.cardInput}
-                  placeholder="000.000.000-00"
-                  placeholderTextColor={C.subtle}
-                  value={cardCpf}
-                  onChangeText={(v) => setCardCpf(formatCpf(v))}
-                  keyboardType="numeric"
-                  maxLength={14}
-                  outlineStyle="none"
-                />
-              </View>
-              {tab === 'card' && cardSurcharge > 0 && (
-                <View style={{ backgroundColor: '#fff3e0', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
-                  <Ionicons name="information-circle-outline" size={16} color="#f57c00" />
-                  <Text style={{ flex: 1, fontSize: 12, color: '#7a4a00', fontFamily: 'WorkSans_400Regular', lineHeight: 17 }}>
-                    Acréscimo de {taxaCartao}% para pagamento com cartão ({fmt(cardSurcharge)}).
-                    Este valor cobre a taxa da operadora.
-                  </Text>
-                </View>
-              )}
-              {cardError ? (
-                <Text style={{ fontSize: 12, color: '#c0392b', fontFamily: 'WorkSans_500Medium' }}>{cardError}</Text>
-              ) : null}
-              <Text style={{ fontSize: 11, color: C.subtle, fontFamily: 'WorkSans_400Regular', textAlign: 'center' }}>
-                🔒 Seus dados são criptografados pelo Mercado Pago
-              </Text>
-            </View>
-          )}
-          {tab === 'boleto' && (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>O boleto será gerado após a confirmação do pedido.</Text>
-            </View>
-          )}
+          <Text style={{ fontSize: 13, color: C.muted, fontFamily: 'WorkSans_400Regular', lineHeight: 19 }}>
+            Ao confirmar, seu pedido é registrado e abrimos o WhatsApp da loja com o resumo pronto.
+            Lá você combina a forma de pagamento (PIX, cartão ou dinheiro) e a entrega.
+          </Text>
         </View>
 
         {/* Summary */}
@@ -905,12 +628,6 @@ export default function CheckoutScreen({ navigation }) {
             label={shippingLabel}
             value={deliveryMode === 'pickup' || freteGratis ? 'Grátis' : loadingShipping ? '…' : effectiveShippingCost > 0 ? fmt(effectiveShippingCost) : '—'}
           />
-          {tab === 'card' && cardSurcharge > 0 && (
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Acréscimo cartão ({taxaCartao}%)</Text>
-              <Text style={[styles.summaryValue, { color: '#f57c00' }]}>+ {fmt(cardSurcharge)}</Text>
-            </View>
-          )}
           {couponApplied && <SummaryRow label="Desconto" value={`− ${fmt(discount)}`} highlight />}
           <View style={styles.summaryDivider} />
           <View style={styles.totalRow}>
@@ -934,20 +651,20 @@ export default function CheckoutScreen({ navigation }) {
 
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.confirmBtn, (confirming || cardLoading) && { opacity: 0.6 }]}
+          style={[styles.confirmBtn, confirming && { opacity: 0.6 }]}
           onPress={handleConfirm}
-          disabled={confirming || cardLoading}
+          disabled={confirming}
         >
-          {confirming || cardLoading
+          {confirming
             ? <ActivityIndicator color="#fff" />
             : <Text style={styles.confirmText}>
-                {`Confirmar Pagamento · ${fmt(checkoutTotal)}`}
+                {`Enviar pedido pelo WhatsApp · ${fmt(checkoutTotal)}`}
               </Text>
           }
         </TouchableOpacity>
         <View style={styles.secureHint}>
           <Ionicons name="lock-closed-outline" size={11} color={C.subtle} />
-          <Text style={styles.secureText}>Pagamento 100% seguro via Mercado Pago</Text>
+          <Text style={styles.secureText}>Você combina o pagamento direto com a loja</Text>
         </View>
       </View>
     </SafeAreaView>

@@ -165,22 +165,6 @@ export async function addOrder(uid, orderData) {
   return orderId;
 }
 
-export async function marcarComprovanteEnviado(uid, orderId, comprovanteUrl) {
-  try {
-    const data = {
-      status: 'Aguardando confirmação',
-      comprovanteUrl,
-      comprovanteEnviadoEm: serverTimestamp(),
-    };
-    await setDoc(doc(db, 'users', uid, 'orders', orderId), data, { merge: true });
-    // uid vai junto: se o espelho não existir, as regras exigem uid do dono na criação.
-    await setDoc(doc(db, 'pedidos', orderId), { ...data, uid }, { merge: true });
-  } catch (e) {
-    console.warn('[marcarComprovanteEnviado]', e.message);
-    throw e;
-  }
-}
-
 export async function getPedidoAdmin(orderId) {
   try {
     const snap = await getDoc(doc(db, 'pedidos', orderId));
@@ -211,7 +195,7 @@ export async function addPedidoAdmin(uid, orderId, orderData, userProfile) {
       subtotal: orderData.subtotal || 0,
       freight: orderData.shippingCost || 0,
       shipping: orderData.shippingMethod || '',
-      payment: orderData.paymentMethod || 'pix',
+      payment: orderData.paymentMethod === 'whatsapp' ? 'WhatsApp' : (orderData.paymentMethod || 'pix'),
       // Cupom/desconto — o painel admin lê estes nomes de campo
       // (raw.coupon / raw.discountValue) no order-detail.
       coupon: orderData.coupon || '',
@@ -447,6 +431,18 @@ export async function getCupons() {
 // Lê as configurações da loja salvas pelo painel admin na coleção /configuracoes.
 // O doc 'loja' é mesclado na raiz; os demais docs (ex.: 'pagamento') viram chaves
 // pelo próprio id — espelha o comportamento de DB.getConfiguracoes() do admin.
+// Só o doc 'loja' (nome, WhatsApp...). Leitura pública nas regras, então funciona até para visitante
+// — getConfiguracoes() lê a coleção inteira e exige login.
+export async function getConfigLoja() {
+  try {
+    const snap = await getDoc(doc(db, 'configuracoes', 'loja'));
+    return snap.exists() ? snap.data() : {};
+  } catch (e) {
+    console.warn('[getConfigLoja]', e);
+    return {};
+  }
+}
+
 export async function getConfiguracoes() {
   try {
     const snap = await getDocs(collection(db, 'configuracoes'));
@@ -462,19 +458,6 @@ export async function getConfiguracoes() {
   } catch (e) {
     console.warn('[getConfiguracoes]', e);
     return {};
-  }
-}
-
-// Lê o doc /configuracoes/pagamento diretamente (chave e QR Code PIX fixos da
-// loja, cadastrados pelo painel admin) — usado pela PixPaymentScreen.
-export async function getConfigPagamento() {
-  try {
-    const snap = await getDoc(doc(db, 'configuracoes', 'pagamento'));
-    if (!snap.exists()) return null;
-    return snap.data();
-  } catch (e) {
-    console.warn('[getConfigPagamento]', e);
-    return null;
   }
 }
 

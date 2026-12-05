@@ -719,3 +719,9 @@ Textos da UI em **português brasileiro**. Comentários de código em PT-BR ou E
 - `firestore.rules` sincronizado com o publicado (a cópia antiga estava desatualizada) + endurecido: pedido tem de ter `uid` do dono, cliente não altera `total`, cliente só mexe em `rating/reviewCount` de produto e só contato em `clientes`.
 
 **Pendente (ação do Jehu):** publicar `firestore.rules` no Console; conferir `PAGBANK_*` não usadas na Vercel; fazer deploy (a Vercel não publica sozinha neste repo, ver deploy manual); testar cartão/cupom com conta real.
+
+### Decisão 2026-12-05 (tarde): sem Mercado Pago — pedido vai para o WhatsApp da loja
+- Checkout agora só cria o pedido (`Pendente`, `paymentMethod: 'whatsapp'`) e abre o WhatsApp da loja (`src/utils/whatsapp.js`, número `5535998539441`, o mesmo da Ajuda) com o resumo pronto; `OrderConfirmation` tem botão "Enviar pedido no WhatsApp" (o navegador pode bloquear a abertura automática).
+- Removidos: abas PIX/cartão/boleto, SDK do Mercado Pago (`public/index.html`), `api/criar-pagamento-cartao.js`, telas `PixPayment` e `UploadComprovante`, `marcarComprovanteEnviado`, `getConfigPagamento`.
+- O dono confirma o pagamento no admin (botão "Confirmar pagamento" agora aparece em Pendente/Aguardando), que baixa o estoque e conta o cupom. Pedidos antigos de PIX continuam abrindo normalmente.
+- Frete (Melhor Envio) segue igual; se falhar o cálculo, o pedido vai com "Frete: a combinar".
