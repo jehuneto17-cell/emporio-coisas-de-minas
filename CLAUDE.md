@@ -725,3 +725,5 @@ Textos da UI em **português brasileiro**. Comentários de código em PT-BR ou E
 - Removidos: abas PIX/cartão/boleto, SDK do Mercado Pago (`public/index.html`), `api/criar-pagamento-cartao.js`, telas `PixPayment` e `UploadComprovante`, `marcarComprovanteEnviado`, `getConfigPagamento`.
 - O dono confirma o pagamento no admin (botão "Confirmar pagamento" agora aparece em Pendente/Aguardando), que baixa o estoque e conta o cupom. Pedidos antigos de PIX continuam abrindo normalmente.
 - Frete (Melhor Envio) segue igual; se falhar o cálculo, o pedido vai com "Frete: a combinar".
+
+- **Regras do Firestore publicadas em 2026-12-05** (`firebase deploy --only firestore:rules --project emporio-coisas-de-minas`, rodado pelo Jehu): `configuracoes/loja` pública, média de avaliação só em `rating/reviewCount`, pedido com `uid` do dono e `total` imutável pelo cliente.
